@@ -1,0 +1,44 @@
+{
+  "name": "br-1cat-lambda-template",
+  "version": "1.0.0",
+  "description": "AWS Lambda with Prisma, SQS and TypeScript",
+  "main": "dist/src/handlers/mySQSHandler.js",
+  "scripts": {
+    "build": "tsc && npm run prisma:generate && npm run package",
+    "package": "sam build --use-container",
+    "deploy": "sam deploy --guided",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "lint": "eslint . --ext .ts",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:studio": "prisma studio",
+    "local:invoke:mySQSHandler": "sam local invoke MySQSFunction -e events/sqs-event.json --env-vars tests/test.env.json",
+    "local:start-api": "sam local start-api --env-vars tests/test.env.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sqs": "^3.x",
+    "@prisma/client": "^5.x",
+    "pg": "^8.x"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^8.x",
+    "@types/aws-lambda": "^8.x",
+    "@types/jest": "^29.x",
+    "@types/node": "^20.x",
+    "aws-sdk-client-mock": "^3.x",
+    "aws-sdk-client-mock-jest": "^3.x",
+    "dotenv": "^16.x",
+    "eslint": "^8.x",
+    "jest": "^29.x",
+    "jest-mock-extended": "^3.x",
+    "msw": "^2.x",
+    "prettier": "^3.x",
+    "prisma": "^5.x",
+    "sam": "^0.0.7",
+    "ts-jest": "^29.x",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.x"
+  }
+}

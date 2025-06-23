@@ -1,0 +1,39 @@
+version = 0.1
+
+[default]
+[default.global.parameters]
+stack_name = "br-1cat-lambda"
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.deploy]
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+resolve_s3 = true
+s3_prefix = "br-1cat-lambda"
+region = "us-east-1"
+parameter_overrides = [
+  "Environment=development",
+  "DatabaseSecretArn=arn:aws:secretsmanager:us-east-1:123456789012:secret:ce-itarchitecture-br/app/1cat_document_db"
+]
+
+[staging.deploy.parameters]
+stack_name = "br-1cat-lambda-staging"
+s3_prefix = "br-1cat-lambda-staging"
+parameter_overrides = [
+  "Environment=staging",
+  "DatabaseSecretArn=arn:aws:secretsmanager:us-east-1:123456789012:secret:ce-itarchitecture-br/app/1cat_document_db"
+]
+
+[prod.deploy.parameters]
+stack_name = "br-1cat-lambda-production"
+s3_prefix = "br-1cat-lambda-production"
+confirm_changeset = true
+parameter_overrides = [
+  "Environment=production",
+  "DatabaseSecretArn=arn:aws:secretsmanager:us-east-1:123456789012:secret:ce-itarchitecture-br/app/1cat_document_db"
+]
+resolve_s3 = true

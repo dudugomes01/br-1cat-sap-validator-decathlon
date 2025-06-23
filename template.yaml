@@ -1,0 +1,117 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: AWS Lambda with TypeScript, Prisma, and SQS integration
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  DatabaseSecretArn:
+    Type: String
+    Description: ARN of the secret containing the DATABASE_URL
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 128
+    Timeout: 29
+    Environment:
+      Variables:
+        NODE_ENV: !Ref Environment
+        LOG_LEVEL: !If [IsProd, "info", "debug"]
+
+Conditions:
+  IsProd: !Equals [!Ref Environment, "prod"]
+
+Resources:
+  ProcessMessageFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: dist/src/index.handler
+      Environment:
+        Variables:
+          SQS_QUEUE_URL: !Ref MessageQueue
+          DATABASE_URL: '{{resolve:secretsmanager:${DatabaseSecretArn}}}'
+      Events:
+        SQSEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt MessageQueue.Arn
+            BatchSize: 10
+            MaximumBatchingWindowInSeconds: 5
+      Policies:
+        - SQSPollerPolicy:
+            QueueName: !GetAtt MessageQueue.QueueName
+        - SecretsManagerReadWrite:
+            SecretArn: !Ref DatabaseSecretArn
+        - VPCAccessPolicy: {} # If your database is in a VPC
+      VpcConfig:
+        SecurityGroupIds:
+          - !Ref LambdaSecurityGroup
+        SubnetIds:
+          - !Ref PrivateSubnet1
+          - !Ref PrivateSubnet2
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: "es2020"
+        Sourcemap: true
+        EntryPoints: 
+          - src/index.ts
+        External:
+          - "@prisma/client"
+          - "pg"
+
+  MessageQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-queue
+      VisibilityTimeout: 30
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn
+        maxReceiveCount: 3
+
+  DeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-dlq
+      MessageRetentionPeriod: 1209600 # 14 days
+
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security group for Lambda function
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          FromPort: -1
+          ToPort: -1
+          CidrIp: 0.0.0.0/0
+
+  PrismaLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub ${AWS::StackName}-prisma-layer
+      Description: Layer containing Prisma Client and its dependencies
+      ContentUri: layers/prisma/
+      CompatibleRuntimes:
+        - nodejs22.x
+      RetentionPolicy: Retain
+
+Outputs:
+  QueueUrl:
+    Description: URL of the SQS queue
+    Value: !Ref MessageQueue
+  DLQUrl:
+    Description: URL of the Dead Letter Queue
+    Value: !Ref DeadLetterQueue
+  FunctionArn:
+    Description: ARN of the Lambda function
+    Value: !GetAtt ProcessMessageFunction.Arn
+  QueueArn:
+    Description: ARN of the SQS queue
+    Value: !GetAtt MessageQueue.Arn

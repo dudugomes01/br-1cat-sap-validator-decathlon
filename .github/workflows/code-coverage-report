@@ -1,0 +1,33 @@
+name: Deploy Coverage Report to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main # Acione após um push para a branch principal
+
+jobs:
+  build-test-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Run tests with coverage
+      run: npm run test:coverage
+
+    - name: Deploy to GitHub Pages
+      uses: peaceiris/actions-gh-pages@v4 # Ação popular para deploy em gh-pages
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+        publish_dir: ./coverage/lcov-report # O diretório que contém o index.html e os assets
+        publish_branch: gh-pages # A branch que o GitHub Pages usará
+        force_orphan: true # Cria uma nova branch gh-pages limpa a cada deploy 
