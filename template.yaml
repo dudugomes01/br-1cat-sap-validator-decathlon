@@ -35,6 +35,7 @@ Resources:
         Variables:
           SQS_QUEUE_URL: !Ref MessageQueue
           DATABASE_URL: '{{resolve:secretsmanager:${DatabaseSecretArn}}}'
+          SAP_SNS_TOPIC_ARN: !Ref SapGatewaySNSTopic 
       Events:
         SQSEvent:
           Type: SQS
@@ -47,7 +48,9 @@ Resources:
             QueueName: !GetAtt MessageQueue.QueueName
         - SecretsManagerReadWrite:
             SecretArn: !Ref DatabaseSecretArn
-        - VPCAccessPolicy: {} # If your database is in a VPC
+        - VPCAccessPolicy: {}
+        - SNSPublishMessagePolicy:               
+            TopicName: !GetAtt SapGatewaySNSTopic.TopicName
       VpcConfig:
         SecurityGroupIds:
           - !Ref LambdaSecurityGroup
@@ -102,6 +105,11 @@ Resources:
         - nodejs22.x
       RetentionPolicy: Retain
 
+  SapGatewaySNSTopic:                
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub ${AWS::StackName}-sap-gateway-topic
+
 Outputs:
   QueueUrl:
     Description: URL of the SQS queue
@@ -115,3 +123,6 @@ Outputs:
   QueueArn:
     Description: ARN of the SQS queue
     Value: !GetAtt MessageQueue.Arn
+  SapGatewaySNSTopicArn:             
+    Description: ARN do tópico SNS para publicação no SAP Gateway
+    Value: !Ref SapGatewaySNSTopic
