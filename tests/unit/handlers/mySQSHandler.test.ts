@@ -1,135 +1,122 @@
-// Place this mock before any imports
-jest.mock('@src/lib/prismaClient', () => ({
+// Mock das dependências ANTES das importações
+const mockPublishToSNSInChunks = jest.fn();
+const mockProcessMaterials = jest.fn();
+
+jest.mock('../../../src/lib/snsPublisher', () => ({
   __esModule: true,
-  default: mockDeep<PrismaClient>()
+  publishToSNSInChunks: mockPublishToSNSInChunks,
 }));
 
-import { SQSEvent, SQSRecord, Context } from 'aws-lambda';
-import { mockDeep, DeepMockProxy } from 'jest-mock-extended';
-import { PrismaClient } from '@prisma/client';
-import { faker } from '@faker-js/faker';
-import { handler } from '@src/handlers/mySQSHandler';
-import prisma from '@src/lib/prismaClient';
+jest.mock('../../../src/lib/processMaterials', () => ({
+  __esModule: true,
+  processMaterials: mockProcessMaterials,
+}));
 
-// Get the mocked instance
-const mockPrisma = prisma as unknown as DeepMockProxy<PrismaClient>;
+// Importações após os mocks
+import { handler } from "../../../src/handlers/mySQSHandler";
+import { SQSEvent, Context } from 'aws-lambda';
 
-describe('SQS Handler', () => {
-  let mockContext: Context;
-  let mockSQSEvent: SQSEvent;
+// Mock do contexto Lambda
+const mockContext = {} as Context;
 
+describe("mySQSHandler", () => {
   beforeEach(() => {
-    // Reset all mocks before each test
     jest.clearAllMocks();
+    mockPublishToSNSInChunks.mockReset();
+    mockProcessMaterials.mockReset();
+    process.env.SNS_TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:test-topic"; 
+    process.env.SAP_SNS_TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:test-topic"; 
+  });
+
+  it("should publish valid materials to SNS", async () => {
+    // Mock retorna array com materiais válidos
+    const mockValidMaterials = [
+      { material: { id: "sku-1", name: "Tênis 1" }, status: "VALID" },
+      { material: { id: "sku-2", name: "Tênis 2" }, status: "VALID" },
+    ];
     
-    // Create mock context
-    mockContext = {
-      awsRequestId: faker.string.uuid(),
-      callbackWaitsForEmptyEventLoop: true,
-      functionName: 'test-function',
-      functionVersion: '1',
-      invokedFunctionArn: 'arn:aws:lambda:us-east-1:123456789012:function:test-function',
-      memoryLimitInMB: '128',
-      logGroupName: '/aws/lambda/test-function',
-      logStreamName: '2021/01/01/[$LATEST]123456789012',
-      getRemainingTimeInMillis: () => 1000,
-      done: () => {},
-      fail: () => {},
-      succeed: () => {},
+    mockProcessMaterials.mockResolvedValue(mockValidMaterials);
+    mockPublishToSNSInChunks.mockResolvedValue(undefined);
+
+    const sqsEvent: SQSEvent = {
+      Records: []
     };
 
-    // Create mock SQS event
-    const mockRecord: SQSRecord = {
-      messageId: faker.string.uuid(),
-      receiptHandle: faker.string.alphanumeric(20),
-      body: JSON.stringify({
-        userId: faker.string.uuid(),
-        action: 'UPDATE_USER',
-        data: {
-          name: faker.person.fullName(),
-          email: faker.internet.email()
-        }
-      }),
-      attributes: {
-        ApproximateReceiveCount: '1',
-        SentTimestamp: faker.date.past().getTime().toString(),
-        SenderId: faker.string.alphanumeric(20),
-        ApproximateFirstReceiveTimestamp: faker.date.recent().getTime().toString(),
-      },
-      messageAttributes: {},
-      md5OfBody: faker.string.hexadecimal({ length: 32 }),
-      eventSource: 'aws:sqs',
-      eventSourceARN: `arn:aws:sqs:us-east-1:123456789012:test-queue`,
-      awsRegion: 'us-east-1',
-    };
+    await handler(sqsEvent, mockContext);
 
-    mockSQSEvent = {
-      Records: [mockRecord]
-    };
-  });
-
-  it('should process SQS messages successfully', async () => {
-    // Configure mock responses
-    mockPrisma.sQSProcessedMessage.create.mockResolvedValueOnce({} as any);
-    mockPrisma.user.update.mockResolvedValueOnce({} as any);
-
-    // Execute handler
-    await handler(mockSQSEvent, mockContext);
-
-    // Verify Prisma calls
-    expect(mockPrisma.sQSProcessedMessage.create).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
-  });
-
-  it('should handle multiple records in parallel', async () => {
-    // Create event with multiple records
-    mockSQSEvent.Records = Array(3).fill(null).map(() => ({
-      ...mockSQSEvent.Records[0],
-      messageId: faker.string.uuid()
-    }));
-
-    mockPrisma.sQSProcessedMessage.create.mockResolvedValue({} as any);
-    mockPrisma.user.update.mockResolvedValue({} as any);
-
-    await handler(mockSQSEvent, mockContext);
-
-    expect(mockPrisma.sQSProcessedMessage.create).toHaveBeenCalledTimes(3);
-    expect(mockPrisma.user.update).toHaveBeenCalledTimes(3);
-  });
-
-  it('should handle processing errors correctly', async () => {
-    const testError = new Error('Test error');
-    mockPrisma.sQSProcessedMessage.create
-      .mockRejectedValueOnce(testError)
-      .mockResolvedValueOnce({} as any); // For error recording
-
-    await expect(handler(mockSQSEvent, mockContext))
-      .rejects
-      .toThrow(testError);
-
-    // Verify error was recorded
-    expect(mockPrisma.sQSProcessedMessage.create).toHaveBeenCalledTimes(2);
-    expect(mockPrisma.sQSProcessedMessage.create).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          status: 'ERROR'
-        })
-      })
+    expect(mockProcessMaterials).toHaveBeenCalledWith([]);
+    // O handler filtra os válidos antes de publicar
+    expect(mockPublishToSNSInChunks).toHaveBeenCalledWith(
+      mockValidMaterials, // todos são válidos
+      process.env.SNS_TOPIC_ARN
     );
   });
 
-  it('should skip user update for non-UPDATE_USER actions', async () => {
-    mockSQSEvent.Records[0].body = JSON.stringify({
-      userId: faker.string.uuid(),
-      action: 'DIFFERENT_ACTION',
-      data: {}
-    });
+  it("should skip publishing if no valid materials are found", async () => {
+    mockProcessMaterials.mockResolvedValue([]);
+    mockPublishToSNSInChunks.mockResolvedValue(undefined);
 
-    mockPrisma.sQSProcessedMessage.create.mockResolvedValueOnce({} as any);
+    const sqsEvent: SQSEvent = {
+      Records: []
+    };
 
-    await handler(mockSQSEvent, mockContext);
+    await handler(sqsEvent, mockContext);
 
-    expect(mockPrisma.sQSProcessedMessage.create).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    expect(mockProcessMaterials).toHaveBeenCalledWith([]);
+    expect(mockPublishToSNSInChunks).not.toHaveBeenCalled();
+  });
+
+  it("should only publish materials with VALID status", async () => {
+    const mockMaterials = [
+      { material: { id: "sku-1", name: "Tênis 1" }, status: "VALID" },
+      { material: { id: "sku-2", name: "Tênis 2" }, status: "INVALID" },
+      { material: { id: "sku-3", name: "Tênis 3" }, status: "VALID" },
+    ];
+    
+    mockProcessMaterials.mockResolvedValue(mockMaterials);
+    mockPublishToSNSInChunks.mockResolvedValue(undefined);
+
+    const sqsEvent: SQSEvent = {
+      Records: []
+    };
+
+    await handler(sqsEvent, mockContext);
+
+    expect(mockProcessMaterials).toHaveBeenCalledWith([]);
+    // O handler filtra os válidos antes de publicar
+    expect(mockPublishToSNSInChunks).toHaveBeenCalledWith(
+      mockMaterials.filter(m => m.status === "VALID"),
+      process.env.SNS_TOPIC_ARN
+    );
+  });
+
+  it("should skip publishing if only invalid materials are found", async () => {
+    const mockInvalidMaterials = [
+      { material: { id: "sku-1", name: "Tênis 1" }, status: "INVALID" },
+      { material: { id: "sku-2", name: "Tênis 2" }, status: "INVALID" },
+    ];
+    
+    mockProcessMaterials.mockResolvedValue(mockInvalidMaterials);
+    mockPublishToSNSInChunks.mockResolvedValue(undefined);
+
+    const sqsEvent: SQSEvent = {
+      Records: []
+    };
+
+    await handler(sqsEvent, mockContext);
+
+    expect(mockProcessMaterials).toHaveBeenCalledWith([]);
+    expect(mockPublishToSNSInChunks).not.toHaveBeenCalled();
+  });
+
+  it("should throw error if something fails", async () => {
+    const error = new Error("mock error");
+    mockProcessMaterials.mockRejectedValue(error);
+
+    const sqsEvent: SQSEvent = {
+      Records: []
+    };
+
+    await expect(handler(sqsEvent, mockContext)).rejects.toThrow("mock error");
   });
 });
