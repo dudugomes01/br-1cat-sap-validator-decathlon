@@ -2,6 +2,7 @@ import { Material } from "../types/material";
 import { isValidMaterial } from "./validateMaterial";
 import { publishToSNSInChunks } from "./snsPublisher";
 import prisma from "./prismaClient"; 
+import CatalogSnapshotModel from "@src/db/models/catalogSnapshot.model";
 
 const SNS_TOPIC_ARN = process.env.SAP_SNS_TOPIC_ARN || "";
 
@@ -39,7 +40,24 @@ export async function processMaterials(records: any[]) {
           weight: Number(material.weight),
         },
       });
+
+      // Monta o objeto conforme o schema do CatalogSnapshotModel
+      // Mapeia cada campo, com fallback undefined se não existir.
+    // Assim você não toma erro de TS e pode evoluir depois.
+    const itemToSave = {
+      PK: material.ean,
+      SK: `SKU#${material.ean}`,
+      ean: material.ean,
+      ncm: material.ncm,
+      priceZP06: Number(material.priceZP06),
+      height: Number(material.height),
+      width: Number(material.width),
+      length: Number(material.length),
+      weight: Number(material.weight),
+    };
+    await CatalogSnapshotModel.create(itemToSave);
     }
+
 
     processed.push({
       material,
