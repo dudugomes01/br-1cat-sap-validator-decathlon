@@ -10,10 +10,10 @@ jest.mock('aws-sdk', () => {
 });
 
 describe("publishToSNSInChunks", () => {
-  const mockTopicArn = "arn:aws:sns:us-east-1:123456789012:mock-topic";
-
   beforeEach(() => {
     jest.clearAllMocks();
+    // IMPORTANTE: seta a env para todos os testes!
+    process.env.SAP_VALIDATED_SNS_TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:mock-topic";
   });
 
   it("should publish small dataset in a single chunk", async () => {
@@ -22,7 +22,7 @@ describe("publishToSNSInChunks", () => {
       name: `Item ${i}`,
     }));
 
-    await publishToSNSInChunks(data, mockTopicArn);
+    await publishToSNSInChunks(data);
 
     const sns = new SNS();
     expect(sns.publish).toHaveBeenCalledTimes(1);
@@ -34,7 +34,7 @@ describe("publishToSNSInChunks", () => {
       name: `Item ${i}`,
     }));
 
-    await publishToSNSInChunks(data, mockTopicArn);
+    await publishToSNSInChunks(data);
 
     const sns = new SNS();
     expect(sns.publish).toHaveBeenCalledTimes(Math.ceil(100 / 20));
@@ -49,14 +49,14 @@ describe("publishToSNSInChunks", () => {
     ];
 
     await expect(
-      publishToSNSInChunks(hugePayload, mockTopicArn)
+      publishToSNSInChunks(hugePayload)
     ).rejects.toThrow(/SNS message size exceeds 256 KB limit/);
   });
 
   it("should throw an error if chunk size is exactly 256 KB", async () => {
     const record = { id: "1", name: "test", data: "a".repeat(256 * 1024 - 30) };
     await expect(
-      publishToSNSInChunks([record], "test-topic")
+      publishToSNSInChunks([record])
     ).rejects.toThrow();
   });
 
@@ -64,10 +64,7 @@ describe("publishToSNSInChunks", () => {
     const mockSNSInstance = new SNS();
     const publishSpy = jest.spyOn(mockSNSInstance, "publish");
 
-    await publishToSNSInChunks(
-      [],
-      "arn:aws:sns:region:123456789012:topic-name"
-    );
+    await publishToSNSInChunks([]);
 
     expect(publishSpy).not.toHaveBeenCalled();
   });

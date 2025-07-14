@@ -35,7 +35,7 @@ Resources:
         Variables:
           SQS_QUEUE_URL: !Ref MessageQueue
           DATABASE_URL: '{{resolve:secretsmanager:${DatabaseSecretArn}}}'
-          SAP_SNS_TOPIC_ARN: !Ref SapGatewaySNSTopic 
+          SAP_VALIDATED_SNS_TOPIC_ARN: arn:aws:sns:us-east-2:851725500025:br-1cat-sap-material-validated-topic
       Events:
         SQSEvent:
           Type: SQS
@@ -51,6 +51,11 @@ Resources:
         - VPCAccessPolicy: {}
         - SNSPublishMessagePolicy:               
             TopicName: !GetAtt SapGatewaySNSTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sns:Publish
+              Resource: arn:aws:sns:us-east-2:851725500025:br-1cat-sap-material-validated-topic
       VpcConfig:
         SecurityGroupIds:
           - !Ref LambdaSecurityGroup

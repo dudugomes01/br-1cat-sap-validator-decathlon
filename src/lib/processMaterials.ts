@@ -41,9 +41,6 @@ export async function processMaterials(records: any[]) {
         },
       });
 
-      // Monta o objeto conforme o schema do CatalogSnapshotModel
-      // Mapeia cada campo, com fallback undefined se não existir.
-    // Assim você não toma erro de TS e pode evoluir depois.
     const itemToSave = {
       PK: material.ean,
       SK: `SKU#${material.ean}`,

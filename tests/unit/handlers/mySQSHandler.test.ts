@@ -2,19 +2,19 @@
 const mockPublishToSNSInChunks = jest.fn();
 const mockProcessMaterials = jest.fn();
 
-jest.mock('../../../src/lib/snsPublisher', () => ({
+jest.mock("../../../src/lib/snsPublisher", () => ({
   __esModule: true,
   publishToSNSInChunks: mockPublishToSNSInChunks,
 }));
 
-jest.mock('../../../src/lib/processMaterials', () => ({
+jest.mock("../../../src/lib/processMaterials", () => ({
   __esModule: true,
   processMaterials: mockProcessMaterials,
 }));
 
 // Importações após os mocks
 import { handler } from "../../../src/handlers/mySQSHandler";
-import { SQSEvent, Context } from 'aws-lambda';
+import { SQSEvent, Context } from "aws-lambda";
 
 // Mock do contexto Lambda
 const mockContext = {} as Context;
@@ -24,8 +24,8 @@ describe("mySQSHandler", () => {
     jest.clearAllMocks();
     mockPublishToSNSInChunks.mockReset();
     mockProcessMaterials.mockReset();
-    process.env.SNS_TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:test-topic"; 
-    process.env.SAP_SNS_TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:test-topic"; 
+    process.env.SAP_VALIDATED_SNS_TOPIC_ARN =
+      "arn:aws:sns:us-east-1:123456789012:test-topic";
   });
 
   it("should publish valid materials to SNS", async () => {
@@ -34,21 +34,19 @@ describe("mySQSHandler", () => {
       { material: { id: "sku-1", name: "Tênis 1" }, status: "VALID" },
       { material: { id: "sku-2", name: "Tênis 2" }, status: "VALID" },
     ];
-    
+
     mockProcessMaterials.mockResolvedValue(mockValidMaterials);
     mockPublishToSNSInChunks.mockResolvedValue(undefined);
 
     const sqsEvent: SQSEvent = {
-      Records: []
+      Records: [],
     };
 
     await handler(sqsEvent, mockContext);
 
     expect(mockProcessMaterials).toHaveBeenCalledWith([]);
-    // O handler filtra os válidos antes de publicar
     expect(mockPublishToSNSInChunks).toHaveBeenCalledWith(
-      mockValidMaterials, // todos são válidos
-      process.env.SNS_TOPIC_ARN
+      mockValidMaterials 
     );
   });
 
@@ -57,7 +55,7 @@ describe("mySQSHandler", () => {
     mockPublishToSNSInChunks.mockResolvedValue(undefined);
 
     const sqsEvent: SQSEvent = {
-      Records: []
+      Records: [],
     };
 
     await handler(sqsEvent, mockContext);
@@ -72,21 +70,19 @@ describe("mySQSHandler", () => {
       { material: { id: "sku-2", name: "Tênis 2" }, status: "INVALID" },
       { material: { id: "sku-3", name: "Tênis 3" }, status: "VALID" },
     ];
-    
+
     mockProcessMaterials.mockResolvedValue(mockMaterials);
     mockPublishToSNSInChunks.mockResolvedValue(undefined);
 
     const sqsEvent: SQSEvent = {
-      Records: []
+      Records: [],
     };
 
     await handler(sqsEvent, mockContext);
 
     expect(mockProcessMaterials).toHaveBeenCalledWith([]);
-    // O handler filtra os válidos antes de publicar
     expect(mockPublishToSNSInChunks).toHaveBeenCalledWith(
-      mockMaterials.filter(m => m.status === "VALID"),
-      process.env.SNS_TOPIC_ARN
+      mockMaterials.filter((m) => m.status === "VALID"),
     );
   });
 
@@ -95,12 +91,12 @@ describe("mySQSHandler", () => {
       { material: { id: "sku-1", name: "Tênis 1" }, status: "INVALID" },
       { material: { id: "sku-2", name: "Tênis 2" }, status: "INVALID" },
     ];
-    
+
     mockProcessMaterials.mockResolvedValue(mockInvalidMaterials);
     mockPublishToSNSInChunks.mockResolvedValue(undefined);
 
     const sqsEvent: SQSEvent = {
-      Records: []
+      Records: [],
     };
 
     await handler(sqsEvent, mockContext);
@@ -114,7 +110,7 @@ describe("mySQSHandler", () => {
     mockProcessMaterials.mockRejectedValue(error);
 
     const sqsEvent: SQSEvent = {
-      Records: []
+      Records: [],
     };
 
     await expect(handler(sqsEvent, mockContext)).rejects.toThrow("mock error");
