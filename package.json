@@ -20,6 +20,9 @@
   "dependencies": {
     "@aws-sdk/client-sqs": "^3.x",
     "@prisma/client": "^5.x",
+    "@types/aws-sdk": "^0.0.42",
+    "aws-sdk": "^2.1692.0",
+    "dynamoose": "^4.0.4",
     "pg": "^8.x"
   },
   "devDependencies": {

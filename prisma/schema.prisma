@@ -28,3 +28,15 @@ model SQSProcessedMessage {
   userId      String?
   user        User?    @relation(fields: [userId], references: [id])
 }
+model Material {
+  id        String   @id @default(cuid())
+  ean       String   @unique
+  ncm       String
+  priceZP06 Float
+  height    Float
+  width     Float
+  length    Float
+  weight    Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
